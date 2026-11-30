@@ -8,8 +8,17 @@ using Jellyfin.Plugin.TorrentThrottle.Clients;
 
 namespace Jellyfin.Plugin.TorrentThrottle.Tests;
 
-public class CertificateValidationTests
+[CollectionDefinition("Certificate environment", DisableParallelization = true)]
+public sealed class CertificateEnvironmentCollection;
+
+[Collection("Certificate environment")]
+public class CertificateValidationTests : IDisposable
 {
+    private const string AllowUntrustedVariable = "JELLYFIN_ALLOW_UNTRUSTED_CERTIFICATES";
+    private readonly string? _previousSetting = Environment.GetEnvironmentVariable(AllowUntrustedVariable);
+
+    public void Dispose() => Environment.SetEnvironmentVariable(AllowUntrustedVariable, _previousSetting);
+
     [Theory]
     [InlineData("https://172.30.12.103/", true)]
     [InlineData("https://172.16.0.1:8443/", true)]
@@ -27,19 +36,24 @@ public class CertificateValidationTests
     [InlineData("https://[2001:db8::1]/", false)]
     [InlineData("https://localhost/", false)]
     [InlineData("https://qbittorrent.example.net/", false)]
-    public void OnlyPrivateAndLoopbackAddressesSkipValidation(string url, bool expected) =>
+    public void RecognizesPrivateAddressLiterals(string url, bool expected) =>
         Assert.Equal(expected, QBittorrentClient.IsPrivateAddress(new Uri(url)));
 
-    [Fact]
-    public async Task SelfSignedCertificateIsAcceptedOnAPrivateAddress()
+    [Theory]
+    [InlineData("127.0.0.1", null)]
+    [InlineData("127.0.0.1", "false")]
+    [InlineData("localhost", "true")]
+    [InlineData("localhost", "TrUe")]
+    public async Task SelfSignedCertificateIsAcceptedForAllowedAddress(string host, string? setting)
     {
+        Environment.SetEnvironmentVariable(AllowUntrustedVariable, setting);
         using var certificate = CreateSelfSignedCertificate();
         var (listener, port) = Listen();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         var server = ServeOnce(listener, certificate, timeout.Token);
         try
         {
-            using var client = new QBittorrentClient(new($"https://127.0.0.1:{port}/", "", "", "key"));
+            using var client = new QBittorrentClient(new($"https://{host}:{port}/", "", "", "key"));
             var limits = await client.GetLimitsAsync(timeout.Token);
             Assert.Equal(2048, limits.Upload);
         }
@@ -50,9 +64,13 @@ public class CertificateValidationTests
         }
     }
 
-    [Fact]
-    public async Task SelfSignedCertificateIsRejectedForAHostName()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("false")]
+    [InlineData("1")]
+    public async Task SelfSignedCertificateIsRejectedForAHostNameWithoutOptIn(string? setting)
     {
+        Environment.SetEnvironmentVariable(AllowUntrustedVariable, setting);
         using var certificate = CreateSelfSignedCertificate();
         var (listener, port) = Listen();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -60,7 +78,8 @@ public class CertificateValidationTests
         try
         {
             using var client = new QBittorrentClient(new($"https://localhost:{port}/", "", "", "key"));
-            await Assert.ThrowsAsync<HttpRequestException>(() => client.GetLimitsAsync(timeout.Token));
+            var error = await Assert.ThrowsAsync<HttpRequestException>(() => client.GetLimitsAsync(timeout.Token));
+            Assert.Equal(HttpRequestError.SecureConnectionError, error.HttpRequestError);
         }
         finally
         {

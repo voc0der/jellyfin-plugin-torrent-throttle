@@ -29,15 +29,15 @@ public sealed class QBittorrentClient : ITorrentClient
             CookieContainer = new CookieContainer(),
             UseCookies = true,
             AllowAutoRedirect = false,
-            // Self-signed certificates are normal on LAN and Docker networks, so a
-            // private or loopback IP skips validation. Redirects are off, so
-            // requests never leave that address. Host names are always verified.
-            ServerCertificateCustomValidationCallback = IsPrivateAddress(options.BaseUri)
+            ServerCertificateCustomValidationCallback = AllowUntrustedCertificates || IsPrivateAddress(options.BaseUri)
                 ? HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
                 : null
         })
     {
     }
+
+    private static bool AllowUntrustedCertificates =>
+        string.Equals(Environment.GetEnvironmentVariable("JELLYFIN_ALLOW_UNTRUSTED_CERTIFICATES"), "true", StringComparison.OrdinalIgnoreCase);
 
     internal static bool IsPrivateAddress(Uri uri)
     {

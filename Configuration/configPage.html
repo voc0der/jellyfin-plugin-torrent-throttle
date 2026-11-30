@@ -16,7 +16,7 @@
                 <div class="inputContainer">
                     <label class="inputLabel" for="WebUiUrl">Web UI URL</label>
                     <input is="emby-input" id="WebUiUrl" type="url" required placeholder="http://192.168.1.20:8080" />
-                    <div class="fieldDescription">Must be reachable from the Jellyfin server or container. Include a reverse proxy path if needed. Use HTTPS when the connection crosses an untrusted network. Self-signed certificates are accepted only for private and loopback IP addresses.</div>
+                    <div class="fieldDescription">Must be reachable from the Jellyfin server or container. Include a reverse proxy path if needed. Use HTTPS when the connection crosses an untrusted network. By default, the plugin accepts untrusted certificates only for private, loopback or link-local IP addresses. To allow them for any qBittorrent address, set <code>JELLYFIN_ALLOW_UNTRUSTED_CERTIFICATES=true</code> on the Jellyfin server.</div>
                 </div>
                 <div class="inputContainer">
                     <label class="inputLabel" for="Username">Username</label>
