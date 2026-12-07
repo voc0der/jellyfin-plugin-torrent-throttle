@@ -45,11 +45,29 @@ Secrets cannot be copied out of another repository through the GitHub API. Set t
 
 ## Releases
 
-Pull requests and pushes to main build and test the plugin. A release is created only when a pull request carrying the `release` label is merged. A direct push or unlabelled merge does not release. The workflow increments the four-part version, packages the plugin DLL, updates the manifest, creates the release, and dispatches a catalogue rebuild.
+Pull requests and pushes to main build and test the plugin. A release is created only when a pull request carrying the `release` label is merged. A direct push or unlabelled merge does not release. The shared release workflow increments the four-part version, packages the plugin with `build.sh`, creates the release at the commit it built, verifies the upload, updates the manifest, and dispatches a catalogue rebuild.
 
 The initial manifest intentionally has an empty versions list until a release exists. Do not invent release checksums or URLs. Keep the manifest name, assembly name and GUID stable after the first release because Jellyfin uses them for installation and configuration paths.
 
 The catalogue repository's generated manifest and README table should be rebuilt by its CI. Add input entries and screenshot fixtures there; keep screenshot PNGs in this repository.
+
+## CI
+
+The workflows in `.github/workflows` call the shared plugin workflows in
+[voc0der/jellyfin-plugins](https://github.com/voc0der/jellyfin-plugins/blob/main/plugin-ci/README.md),
+which build, test, scan and release every plugin in the catalogue the same way. This repository
+supplies their inputs, and `build.sh`, which runs the tests, builds the plugin and packages the
+installable archive into `artifacts/`:
+
+```bash
+./build.sh                  # versioned as the project file says
+VERSION=1.0.0.1 ./build.sh  # what a release does
+```
+
+Every pull request's **Build and Release** run keeps a develop build as an artifact, versioned
+`0.0.0.<pull request>` so it can never outrank a release, for trying it on a server before it
+merges. `<JellyfinTargetAbi>` is the Jellyfin ABI the archive and the catalogue declare; revisit
+it whenever the Jellyfin packages move.
 
 ## Contribution scope
 
