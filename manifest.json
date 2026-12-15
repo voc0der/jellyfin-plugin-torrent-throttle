@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/voc0der/jellyfin-plugin-torrent-throttle/main/icon.png",
     "versions": [
       {
+        "version": "1.0.0.6",
+        "changelog": "## What's Changed\n\n- test(coverage): cover credential rotation and the client's checks, and hold 98.5% (#41) (a41eea5)\n- test(coverage): cover the plugin identity and service registration, and hold 95% (#40) (135fab3)\n- chore(deps): update all non-major dependencies (#39) (228ad67)\n- chore(deps): pin dependencies (#38) (07f57bf)\n- refactor(ci): use the shared plugin workflows from jellyfin-plugins (#37) (326d66e)\n- chore(deps): update all non-major dependencies (#34) (46a04e8)\n- chore(deps): update dotnet monorepo to v11 (#35) (b1aeb16)\n- chore(deps): update renovatebot/github-action action to v48 (#36) (708999e)\n- docs(readme): shorten badge labels so the badges fit on one line (996b7ac)\n- docs(readme): restyle badges as flat-square with logos (bfce693)\n\n**Full Changelog**: https://github.com/voc0der/jellyfin-plugin-torrent-throttle/compare/1.0.0.5...1.0.0.6\n",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/voc0der/jellyfin-plugin-torrent-throttle/releases/download/1.0.0.6/Torrent_Throttle_1.0.0.6.zip",
+        "checksum": "ee60fd19389eb962514871ebf34a9ae7",
+        "timestamp": "2026-12-15T12:47:50Z"
+      },
+      {
         "version": "1.0.0.5",
         "changelog": "## What's Changed\n\n- feat(certs): allow untrusted certificates via JELLYFIN_ALLOW_UNTRUSTED_CERTIFICATES (#32) (a011ded)\n- chore(deps): update github/codeql-action action to v4.39.5 (#31) (b6cef3e)\n- chore(deps): update renovatebot/github-action action to v46.3.15 (#30) (125eeb6)\n- chore(deps): update github/codeql-action action to v4.39.4 (#29) (e4c7d84)\n- chore(deps): update all non-major dependencies (#28) (5edf142)\n- chore(deps): update dependency microsoft.net.test.sdk to 18.12.0 (#27) (d4c0bc4)\n- chore(deps): update dependency microsoft.net.test.sdk to 18.11.1 (#26) (1c799a8)\n- chore(deps): update all non-major dependencies to 10.0.15 (#25) (8c86add)\n- chore(deps): update renovatebot/github-action action to v46.3.13 (#24) (c0b0dc2)\n- chore(deps): update dependency xunit.v3.mtp-off to 4.0.3 (#23) (6ad50fd)\n- chore(deps): update github/codeql-action action to v4.39.3 (#22) (3be356d)\n- chore(deps): update github/codeql-action action to v4.39.2 (#21) (fbc1367)\n- chore(deps): update renovatebot/github-action action to v46.3.12 (#20) (2f0fca1)\n\n**Full Changelog**: https://github.com/voc0der/jellyfin-plugin-torrent-throttle/compare/1.0.0.4...1.0.0.5\n",
         "targetAbi": "12.0.0.0",
