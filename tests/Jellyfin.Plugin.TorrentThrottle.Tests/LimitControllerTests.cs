@@ -211,6 +211,67 @@ public class LimitControllerTests : IDisposable
         Assert.Single(_client.Writes);
     }
 
+    // A new password on the same server is the same server: its saved limits are still the
+    // ones to restore, not whatever the reduced caps read as now.
+    [Fact]
+    public async Task ApplyingWithRotatedCredentialsReconnectsAndKeepsTheSavedLimits()
+    {
+        var factory = new CountingFactory(_client);
+        using var controller = new LimitController(factory, Store);
+        var rotated = new ConnectionOptions("http://localhost:8080/qbit", "admin", "rotated", "");
+
+        await controller.ApplyAsync(_connection, new(1024, null), CancellationToken.None);
+        await controller.ApplyAsync(rotated, new(1024, null), CancellationToken.None);
+        await controller.RestoreAsync(rotated, CancellationToken.None);
+
+        Assert.Equal(2, factory.Created);
+        Assert.Equal(1, _client.Reads);
+        Assert.Equal(2, _client.Writes.Count(write => write.Upload == 1024));
+        Assert.Equal(new SpeedLimits(0, 2000, 3000, 4000), _client.Current);
+    }
+
+    [Fact]
+    public async Task RestoringWithRotatedCredentialsReconnectsFirst()
+    {
+        var factory = new CountingFactory(_client);
+        using var controller = new LimitController(factory, Store);
+
+        await controller.ApplyAsync(_connection, new(1024, null), CancellationToken.None);
+        await controller.RestoreAsync(new ConnectionOptions("http://localhost:8080/qbit", "admin", "rotated", ""), CancellationToken.None);
+
+        Assert.Equal(2, factory.Created);
+        Assert.Equal(new SpeedLimits(0, 2000, 3000, 4000), _client.Current);
+        Assert.Null(Store.Load());
+    }
+
+    // After a restart the saved record is the only copy of the original limits, so it is kept
+    // until the server it belongs to can be reached.
+    [Fact]
+    public async Task ASavedRecordCannotBeRestoredWithoutAConnection()
+    {
+        using (var before = Controller())
+        {
+            await before.ApplyAsync(_connection, new(1024, null), CancellationToken.None);
+        }
+
+        using var after = Controller();
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => after.RestoreAsync(null, CancellationToken.None));
+
+        Assert.Contains("Connect to the saved Web UI URL", error.Message, StringComparison.Ordinal);
+        Assert.NotNull(Store.Load());
+    }
+
+    private sealed class CountingFactory(FakeClient client) : ITorrentClientFactory
+    {
+        public int Created { get; private set; }
+
+        public ITorrentClient Create(ConnectionOptions options)
+        {
+            Created++;
+            return client;
+        }
+    }
+
     private sealed class UrlFactory(FakeClient current, FakeClient replacement) : ITorrentClientFactory
     {
         public ITorrentClient Create(ConnectionOptions options) => options.BaseUri.Host == "new-server" ? replacement : current;
