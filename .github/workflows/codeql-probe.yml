@@ -1,0 +1,13 @@
+name: CodeQL probe
+
+# Throwaway: an unpinned action for CodeQL to flag. Never runs.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
