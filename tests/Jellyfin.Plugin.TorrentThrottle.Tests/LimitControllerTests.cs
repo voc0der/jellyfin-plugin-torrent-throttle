@@ -261,6 +261,34 @@ public class LimitControllerTests : IDisposable
         Assert.NotNull(Store.Load());
     }
 
+    // The old client is gone before the new one exists, so a reconnection that fails leaves
+    // reduced limits on the server and no client to undo them with. They must still be undone
+    // once a connection is available again.
+    [Fact]
+    public async Task AFailedReconnectionKeepsTheSavedLimitsForTheNextConnection()
+    {
+        var factory = new FailingSecondFactory(_client);
+        using var controller = new LimitController(factory, Store);
+        var rotated = new ConnectionOptions("http://localhost:8080/qbit", "admin", "rotated", "");
+        await controller.ApplyAsync(_connection, new(1024, null), CancellationToken.None);
+        await Assert.ThrowsAsync<HttpRequestException>(() => controller.ApplyAsync(rotated, new(1024, null), CancellationToken.None));
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => controller.RestoreAsync(null, CancellationToken.None));
+        Assert.Contains("Connect to the saved Web UI URL", error.Message, StringComparison.Ordinal);
+        Assert.NotNull(Store.Load());
+
+        await controller.RestoreAsync(rotated, CancellationToken.None);
+        Assert.Equal(new SpeedLimits(0, 2000, 3000, 4000), _client.Current);
+        Assert.Null(Store.Load());
+    }
+
+    private sealed class FailingSecondFactory(FakeClient client) : ITorrentClientFactory
+    {
+        private int _created;
+
+        public ITorrentClient Create(ConnectionOptions options) => ++_created == 2 ? throw new HttpRequestException("offline") : client;
+    }
+
     private sealed class CountingFactory(FakeClient client) : ITorrentClientFactory
     {
         public int Created { get; private set; }
