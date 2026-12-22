@@ -23,5 +23,5 @@ jobs:
         Configuration/configPage.html
       format-projects: tests/Jellyfin.Plugin.TorrentThrottle.Tests/Jellyfin.Plugin.TorrentThrottle.Tests.csproj
       test-projects: tests/Jellyfin.Plugin.TorrentThrottle.Tests/Jellyfin.Plugin.TorrentThrottle.Tests.csproj
-      coverage-minimum: 98.5
+      coverage-minimum: 99.5
       page-scripts: Configuration/configPage.html

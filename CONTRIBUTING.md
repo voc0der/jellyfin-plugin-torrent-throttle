@@ -25,9 +25,9 @@ dotnet test tests/Jellyfin.Plugin.TorrentThrottle.Tests --configuration Release 
 
 The command prints the path to `TestResults/<run-id>/coverage.cobertura.xml`. Its root `line-rate` multiplied by 100 is the line coverage percentage; `lines-covered` / `lines-valid` and `branches-covered` / `branches-valid` give the underlying counts. Use the report from the latest run, since older reports remain in their own run directories.
 
-The README badge is maintained by hand from that line coverage, rounded to a whole percent, following `jellyfin-plugin-imdb-ratings`. Update it when changing tests or plugin code. Keep line coverage at or above 98.5%, with tests that exercise observable behavior. The badge measures .NET code only; the settings page's JavaScript is tested separately by the browser harness.
+The README badge is maintained by hand from that line coverage, rounded to a whole percent, following `jellyfin-plugin-imdb-ratings`. Update it when changing tests or plugin code. Keep line coverage at or above 99.5%, with tests that exercise observable behavior. The badge measures .NET code only; the settings page's JavaScript is tested separately by the browser harness.
 
-The Lint workflow publishes line and branch coverage in its job summary, uploads the Cobertura report as the `coverage` artifact, and fails when line coverage from its Release run is below 98.5% (`coverage-minimum` in `.github/workflows/lint.yml`). Generated reports are ignored by Git.
+The Lint workflow publishes line and branch coverage in its job summary, uploads the Cobertura report as the `coverage` artifact, and fails when line coverage from its Release run is below 99.5% (`coverage-minimum` in `.github/workflows/lint.yml`). Generated reports are ignored by Git.
 
 ## Dependency updates
 

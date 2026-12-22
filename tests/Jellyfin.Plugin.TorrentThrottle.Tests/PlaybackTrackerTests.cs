@@ -116,6 +116,24 @@ public class PlaybackTrackerTests
         Assert.Equal(0, _tracker.Evaluate(_config, Start.AddSeconds(6)).ActiveStreams);
     }
 
+    // Stopped playbacks are remembered so a late report cannot revive them, but only the most
+    // recent ones: the list must not grow for as long as Jellyfin runs.
+    [Fact]
+    public void OnlyTheMostRecentStopsAreRemembered()
+    {
+        for (var i = 0; i <= 256; i++)
+        {
+            _tracker.Stop("session-" + i, "play-session-" + i);
+        }
+
+        _tracker.Update(Sample("session-1"), Start);
+        _tracker.Update(Sample("session-256"), Start);
+        Assert.Equal(0, _tracker.Evaluate(_config, Start.AddSeconds(6)).ActiveStreams);
+
+        _tracker.Update(Sample("session-0"), Start);
+        Assert.Equal(1, _tracker.Evaluate(_config, Start.AddSeconds(6)).ActiveStreams);
+    }
+
     [Fact]
     public void LateStartOfReplacedPlaybackIsIgnored()
     {
