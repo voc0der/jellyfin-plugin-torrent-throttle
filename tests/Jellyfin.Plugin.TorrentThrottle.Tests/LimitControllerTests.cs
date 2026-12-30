@@ -282,6 +282,80 @@ public class LimitControllerTests : IDisposable
         Assert.Null(Store.Load());
     }
 
+    // Two clients can answer at one address, one after the other. The new one must not be given the
+    // old one's limits.
+    [Fact]
+    public async Task ChangingTheClientAtTheSameUrlRestoresThePreviousClientFirst()
+    {
+        var replacement = new FakeClient { Current = new(500, 600, 0, 0) };
+        using var controller = new LimitController(new TypeFactory(_client, replacement), Store);
+        var deluge = new ConnectionOptions("http://localhost:8080/qbit", "admin", "secret", "", TorrentClientType.Deluge);
+
+        await controller.ApplyAsync(_connection, new(1024, null), CancellationToken.None);
+        await controller.ApplyAsync(deluge, new(2048, null), CancellationToken.None);
+
+        Assert.Equal(new SpeedLimits(0, 2000, 3000, 4000), _client.Current);
+        Assert.Equal(2048, replacement.Current.Upload);
+        Assert.Equal(TorrentClientType.Deluge, Store.Load()!.Client);
+        Assert.Equal(500, Store.Load()!.Original.Upload);
+    }
+
+    [Fact]
+    public async Task AnotherClientAtTheSameUrlCannotConsumeTheSavedRecord()
+    {
+        using (var before = Controller())
+        {
+            await before.ApplyAsync(_connection, new(1024, null), CancellationToken.None);
+        }
+
+        using var after = Controller();
+        var deluge = new ConnectionOptions("http://localhost:8080/qbit", "admin", "secret", "", TorrentClientType.Deluge);
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => after.RestoreAsync(deluge, CancellationToken.None));
+
+        Assert.Contains("different torrent client", error.Message, StringComparison.Ordinal);
+        Assert.Single(_client.Writes);
+        Assert.NotNull(Store.Load());
+    }
+
+    [Fact]
+    public async Task ARecordSavedBeforeClientsCouldBeChosenIsRestoredToQBittorrent()
+    {
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(Path.Combine(_directory, "limits.json"),
+            "{\"Endpoint\":\"http://localhost:8080/qbit/\",\"Original\":{\"Upload\":1,\"Download\":2,\"AlternativeUpload\":3,\"AlternativeDownload\":4},\"DownloadOwned\":true}");
+        using var controller = Controller();
+
+        await controller.RestoreAsync(_connection, CancellationToken.None);
+
+        Assert.Equal(new SpeedLimits(1, 2, 3, 4), _client.Current);
+        Assert.Null(Store.Load());
+    }
+
+    [Fact]
+    public async Task LimitsThatWereSwitchedOffAreSwitchedOffAgain()
+    {
+        var original = new SpeedLimits(100000, 200000, 50000, 60000) { UploadOff = true, DownloadOff = true };
+        _client.Current = original;
+        using var controller = Controller();
+
+        await controller.ApplyAsync(_connection, new(1024, null), CancellationToken.None);
+        Assert.False(_client.Current.UploadOff);
+        Assert.True(_client.Current.DownloadOff);
+        await controller.ApplyAsync(_connection, new(1024, 2048), CancellationToken.None);
+        Assert.False(_client.Current.DownloadOff);
+        await controller.ApplyAsync(_connection, new(1024, null), CancellationToken.None);
+        Assert.True(_client.Current.DownloadOff);
+        Assert.Equal(200000, _client.Current.Download);
+
+        await controller.RestoreAsync(_connection, CancellationToken.None);
+        Assert.Equal(original, _client.Current);
+    }
+
+    private sealed class TypeFactory(FakeClient current, FakeClient replacement) : ITorrentClientFactory
+    {
+        public ITorrentClient Create(ConnectionOptions options) => options.Client == TorrentClientType.Deluge ? replacement : current;
+    }
+
     private sealed class FailingSecondFactory(FakeClient client) : ITorrentClientFactory
     {
         private int _created;
@@ -315,7 +389,7 @@ public class LimitControllerTests : IDisposable
     private sealed class UnreachableClient : ITorrentClient
     {
         public Task<SpeedLimits> GetLimitsAsync(CancellationToken cancellationToken) => throw new HttpRequestException("offline");
-        public Task SetLimitsAsync(long upload, long alternativeUpload, long? download, long? alternativeDownload, CancellationToken cancellationToken) => throw new InvalidOperationException("Wrong server!");
+        public Task SetLimitsAsync(SpeedLimits limits, bool includeDownload, CancellationToken cancellationToken) => throw new InvalidOperationException("Wrong server!");
         public void Dispose() { }
     }
 
@@ -340,10 +414,10 @@ public class LimitControllerTests : IDisposable
             Reads++;
             return Task.FromResult(Current);
         }
-        public Task SetLimitsAsync(long upload, long alternativeUpload, long? download, long? alternativeDownload, CancellationToken cancellationToken)
+        public Task SetLimitsAsync(SpeedLimits limits, bool includeDownload, CancellationToken cancellationToken)
         {
             if (FailWrites) { throw new HttpRequestException("offline"); }
-            Current = new(upload, download ?? Current.Download, alternativeUpload, alternativeDownload ?? Current.AlternativeDownload);
+            Current = includeDownload ? limits : limits with { Download = Current.Download, AlternativeDownload = Current.AlternativeDownload, DownloadOff = Current.DownloadOff };
             Writes.Add(Current);
             return Task.CompletedTask;
         }

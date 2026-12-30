@@ -37,7 +37,7 @@ public class CertificateValidationTests : IDisposable
     [InlineData("https://localhost/", false)]
     [InlineData("https://qbittorrent.example.net/", false)]
     public void RecognizesPrivateAddressLiterals(string url, bool expected) =>
-        Assert.Equal(expected, QBittorrentClient.IsPrivateAddress(new Uri(url)));
+        Assert.Equal(expected, ClientHttp.IsPrivateAddress(new Uri(url)));
 
     [Theory]
     [InlineData("127.0.0.1", null)]

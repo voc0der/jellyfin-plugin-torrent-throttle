@@ -23,11 +23,15 @@ public class TorrentThrottleControllerTests
         Assert.Null(factory.Options);
     }
 
-    [Fact]
-    public async Task ConnectionTestReadsLimitsUsingSubmittedSettingsAndDisposesTheClient()
+    [Theory]
+    [InlineData(TorrentClientType.QBittorrent, "qBittorrent")]
+    [InlineData(TorrentClientType.Deluge, "Deluge")]
+    [InlineData(TorrentClientType.Transmission, "Transmission")]
+    public async Task ConnectionTestReadsLimitsUsingSubmittedSettingsAndDisposesTheClient(TorrentClientType type, string name)
     {
         var configuration = new PluginConfiguration
         {
+            ClientType = type,
             WebUiUrl = " https://example.test/qbit ",
             Username = "user",
             Password = "password",
@@ -40,7 +44,7 @@ public class TorrentThrottleControllerTests
 
         var result = Assert.IsType<OkObjectResult>(await controller.TestConnection(configuration, cancellation.Token));
 
-        AssertResponse(result, true, "Connected to qBittorrent. Current speed limits are readable.");
+        AssertResponse(result, true, $"Connected to {name}. Current speed limits are readable.");
         Assert.Equal(configuration.GetConnection(), factory.Options);
         Assert.Equal(cancellation.Token, factory.Client.Token);
         Assert.Equal(1, factory.Client.Reads);
@@ -51,8 +55,8 @@ public class TorrentThrottleControllerTests
     [Theory]
     [InlineData(typeof(InvalidOperationException), "Check the saved-limit recovery file.", "Check the saved-limit recovery file.")]
     [InlineData(typeof(ArgumentException), "private connection details", "Invalid connection or bandwidth settings. Check the saved configuration.")]
-    [InlineData(typeof(HttpRequestException), "private request details", "The qBittorrent Web API request failed. Check network access, the URL, credentials and Web UI permissions.")]
-    [InlineData(typeof(OperationCanceledException), "private timeout details", "The qBittorrent Web API request timed out. Check network access from Jellyfin.")]
+    [InlineData(typeof(HttpRequestException), "private request details", "The torrent client's Web API request failed. Check network access, the URL, credentials and Web UI permissions.")]
+    [InlineData(typeof(OperationCanceledException), "private timeout details", "The torrent client's Web API request timed out. Check network access from Jellyfin.")]
     [InlineData(typeof(IOException), "private file path", "Could not update or restore torrent limits. Check Jellyfin's log and the saved-limit recovery file.")]
     public async Task ConnectionFailuresReturnActionableErrorsAndDisposeTheClient(Type failureType, string details, string expected)
     {
@@ -145,7 +149,7 @@ public class TorrentThrottleControllerTests
             return Failure == null ? Task.FromResult(new SpeedLimits(0, 2000, 3000, 4000)) : Task.FromException<SpeedLimits>(Failure);
         }
 
-        public Task SetLimitsAsync(long upload, long alternativeUpload, long? download, long? alternativeDownload, CancellationToken cancellationToken)
+        public Task SetLimitsAsync(SpeedLimits limits, bool includeDownload, CancellationToken cancellationToken)
             => throw new InvalidOperationException("Connection tests must never change speed limits.");
 
         public void Dispose() => Disposed = true;

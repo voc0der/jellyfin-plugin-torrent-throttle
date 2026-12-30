@@ -13,7 +13,7 @@ const config = {
 before(async () => { browser = await chromium.launch({ headless: true }); });
 after(async () => { await browser?.close(); });
 
-async function load({ failLoad = false, failSave = false, connectionFailure = null } = {}) {
+async function load({ failLoad = false, failSave = false, connectionFailure = null, settings = {} } = {}) {
     const page = await browser.newPage();
     await page.setContent('<html><body></body></html>');
     await page.evaluate(({ config, failLoad, failSave, connectionFailure }) => {
@@ -38,7 +38,7 @@ async function load({ failLoad = false, failSave = false, connectionFailure = nu
             showLoadingMsg: () => { window.loading = true; }, hideLoadingMsg: () => { window.loading = false; },
             alert: text => window.alerts.push(text), processPluginConfigurationUpdateResult: () => {}
         };
-    }, { config, failLoad, failSave, connectionFailure });
+    }, { config: { ...config, ...settings }, failLoad, failSave, connectionFailure });
     await page.setContent(html);
     await page.locator('#TorrentThrottleConfigPage').dispatchEvent('pageshow');
     await page.waitForFunction(() => !window.loading);
@@ -75,6 +75,56 @@ test('connection test sends unsaved credentials without saving configuration', a
         const request = state.requests.find(request => request.type === 'POST');
         assert.equal(JSON.parse(request.data).ApiKey, 'qbt_unsaved');
         assert.equal(request.url, 'http://example.test/TorrentThrottle/TestConnection');
+    } finally { await page.close(); }
+});
+
+test('settings saved before clients could be chosen open and save as qBittorrent', async () => {
+    const page = await load();
+    try {
+        assert.equal(await page.locator('#ClientType').inputValue(), 'QBittorrent');
+        assert.equal(await page.locator('#ApiKey').isVisible(), true);
+        await page.locator('#SaveConfiguration').click();
+        await page.waitForFunction(() => window.saved.length === 1);
+        assert.equal(await page.evaluate(() => window.saved[0].ClientType), 'QBittorrent');
+    } finally { await page.close(); }
+});
+
+for (const [client, visible] of [
+    ['QBittorrent', ['WebUiUrl', 'Username', 'Password', 'ApiKey']],
+    ['Deluge', ['WebUiUrl', 'Password']],
+    ['Transmission', ['WebUiUrl', 'Username', 'Password']]
+]) {
+    test(`shows only the connection fields ${client} uses, when loaded and when selected`, async () => {
+        const check = async page => {
+            for (const id of ['WebUiUrl', 'Username', 'Password', 'ApiKey']) {
+                assert.equal(await page.locator('#' + id).isVisible(), visible.includes(id), id);
+            }
+        };
+        const loaded = await load({ settings: { ClientType: client } });
+        const selected = await load({ settings: { ClientType: client === 'Deluge' ? 'Transmission' : 'Deluge' } });
+        try {
+            assert.equal(await loaded.locator('#ClientType').inputValue(), client);
+            await check(loaded);
+            await selected.locator('#ClientType').selectOption(client);
+            await check(selected);
+            await selected.locator('#TestConnection').click();
+            await selected.waitForFunction(() => window.requests.some(request => request.type === 'POST'));
+            const request = await selected.evaluate(() => window.requests.find(request => request.type === 'POST'));
+            assert.equal(JSON.parse(request.data).ClientType, client);
+        } finally { await loaded.close(); await selected.close(); }
+    });
+}
+
+test('choosing a client changes the default address but never one that was entered', async () => {
+    const page = await load({ settings: { WebUiUrl: 'http://localhost:8080' } });
+    try {
+        await page.locator('#ClientType').selectOption('Transmission');
+        assert.equal(await page.locator('#WebUiUrl').inputValue(), 'http://localhost:9091');
+        await page.locator('#ClientType').selectOption('Deluge');
+        assert.equal(await page.locator('#WebUiUrl').inputValue(), 'http://localhost:8112');
+        await page.locator('#WebUiUrl').fill('http://192.168.1.20:8112');
+        await page.locator('#ClientType').selectOption('QBittorrent');
+        assert.equal(await page.locator('#WebUiUrl').inputValue(), 'http://192.168.1.20:8112');
     } finally { await page.close(); }
 });
 

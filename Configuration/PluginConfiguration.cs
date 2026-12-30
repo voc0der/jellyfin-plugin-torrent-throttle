@@ -1,3 +1,4 @@
+using Jellyfin.Plugin.TorrentThrottle.Clients;
 using MediaBrowser.Model.Plugins;
 
 namespace Jellyfin.Plugin.TorrentThrottle.Configuration;
@@ -5,6 +6,7 @@ namespace Jellyfin.Plugin.TorrentThrottle.Configuration;
 public class PluginConfiguration : BasePluginConfiguration
 {
     public bool Enabled { get; set; }
+    public TorrentClientType ClientType { get; set; }
     public string WebUiUrl { get; set; } = "http://localhost:8080";
     public string Username { get; set; } = "admin";
     public string Password { get; set; } = string.Empty;
@@ -28,8 +30,13 @@ public class PluginConfiguration : BasePluginConfiguration
             throw new ArgumentException("Delay must be 0–120 seconds, headroom 0–100%, and fallback bitrate 1–100000 Mbps.");
         }
 
+        if (!Enum.IsDefined(ClientType))
+        {
+            throw new ArgumentException("Choose a supported torrent client.");
+        }
+
         _ = GetConnection();
     }
 
-    public Clients.ConnectionOptions GetConnection() => new(WebUiUrl, Username, Password, ApiKey);
+    public ConnectionOptions GetConnection() => new(WebUiUrl, Username, Password, ApiKey, ClientType);
 }

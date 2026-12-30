@@ -16,7 +16,7 @@ public sealed class LimitController(ITorrentClientFactory factory, LimitRecovery
         await ConnectAsync(connection, cancellationToken).ConfigureAwait(false);
         if (_recovery == null)
         {
-            _recovery = new LimitRecovery(connection.BaseUri.AbsoluteUri, await _client!.GetLimitsAsync(cancellationToken).ConfigureAwait(false), false);
+            _recovery = new LimitRecovery(connection.BaseUri.AbsoluteUri, await _client!.GetLimitsAsync(cancellationToken).ConfigureAwait(false), false, connection.Client);
             store.Save(_recovery);
         }
 
@@ -31,7 +31,7 @@ public sealed class LimitController(ITorrentClientFactory factory, LimitRecovery
             var current = await _client!.GetLimitsAsync(cancellationToken).ConfigureAwait(false);
             _recovery = _recovery with
             {
-                Original = _recovery.Original with { Download = current.Download, AlternativeDownload = current.AlternativeDownload },
+                Original = _recovery.Original with { Download = current.Download, AlternativeDownload = current.AlternativeDownload, DownloadOff = current.DownloadOff },
                 DownloadOwned = true
             };
             store.Save(_recovery);
@@ -41,9 +41,10 @@ public sealed class LimitController(ITorrentClientFactory factory, LimitRecovery
         // Also repeat this after a failed disk write: in-memory ownership alone
         // must never allow a request to change limits without a durable record.
         store.Save(_recovery);
-        await _client!.SetLimitsAsync(desired.Upload, desired.Upload,
-            desired.Download ?? (releaseDownload ? _recovery.Original.Download : null),
-            desired.Download ?? (releaseDownload ? _recovery.Original.AlternativeDownload : null), cancellationToken).ConfigureAwait(false);
+        var caps = desired.Download is { } download
+            ? new SpeedLimits(desired.Upload, download, desired.Upload, download)
+            : _recovery.Original with { Upload = desired.Upload, AlternativeUpload = desired.Upload, UploadOff = false };
+        await _client!.SetLimitsAsync(caps, desired.Download.HasValue || releaseDownload, cancellationToken).ConfigureAwait(false);
 
         if (releaseDownload)
         {
@@ -58,7 +59,7 @@ public sealed class LimitController(ITorrentClientFactory factory, LimitRecovery
     {
         if (_connection != null && _connection != connection)
         {
-            if (_connection.BaseUri != connection.BaseUri)
+            if (!_connection.IsSameServer(connection))
             {
                 // Do not strand reduced caps on the previous server.
                 try
@@ -112,15 +113,12 @@ public sealed class LimitController(ITorrentClientFactory factory, LimitRecovery
 
                 await ConnectAsync(connection, cancellationToken).ConfigureAwait(false);
             }
-            else if (connection != null && _connection?.BaseUri == connection.BaseUri && _connection != connection)
+            else if (connection != null && _connection?.IsSameServer(connection) == true && _connection != connection)
             {
                 await ConnectAsync(connection, cancellationToken).ConfigureAwait(false);
             }
 
-            var original = _recovery.Original;
-            await _client!.SetLimitsAsync(original.Upload, original.AlternativeUpload,
-                _recovery.DownloadOwned ? original.Download : null,
-                _recovery.DownloadOwned ? original.AlternativeDownload : null, cancellationToken).ConfigureAwait(false);
+            await _client!.SetLimitsAsync(_recovery.Original, _recovery.DownloadOwned, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException && !cancellationToken.IsCancellationRequested && store.WasRemoved())
         {
@@ -156,11 +154,11 @@ public sealed class LimitController(ITorrentClientFactory factory, LimitRecovery
                 throw new InvalidOperationException("Connect to the saved Web UI URL to restore torrent limits.");
             }
 
-            if (saved.Endpoint != connection.BaseUri.AbsoluteUri)
+            if (saved.Endpoint != connection.BaseUri.AbsoluteUri || saved.Client != connection.Client)
             {
                 // Do not cache a rejected record. If an administrator repairs
                 // or removes it, the next retry must read the file again.
-                throw new InvalidOperationException("Saved limits belong to a different Web UI URL. Reconnect to that URL and disable throttling to restore them before switching servers.");
+                throw new InvalidOperationException("Saved limits belong to a different torrent client or Web UI URL. Reconnect to it and disable throttling to restore them before switching.");
             }
         }
 

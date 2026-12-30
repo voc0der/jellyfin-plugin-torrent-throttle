@@ -4,7 +4,7 @@ using MediaBrowser.Common.Configuration;
 
 namespace Jellyfin.Plugin.TorrentThrottle.Throttling;
 
-public sealed record LimitRecovery(string Endpoint, SpeedLimits Original, bool DownloadOwned);
+public sealed record LimitRecovery(string Endpoint, SpeedLimits Original, bool DownloadOwned, TorrentClientType Client = TorrentClientType.QBittorrent);
 
 public class LimitRecoveryStore
 {

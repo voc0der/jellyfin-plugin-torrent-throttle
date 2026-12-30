@@ -341,8 +341,8 @@ public sealed class PlaybackMonitor(
     {
         InvalidOperationException => ex.Message,
         ArgumentException => "Invalid connection or bandwidth settings. Check the saved configuration.",
-        HttpRequestException => "The qBittorrent Web API request failed. Check network access, the URL, credentials and Web UI permissions.",
-        OperationCanceledException => "The qBittorrent Web API request timed out. Check network access from Jellyfin.",
+        HttpRequestException => "The torrent client's Web API request failed. Check network access, the URL, credentials and Web UI permissions.",
+        OperationCanceledException => "The torrent client's Web API request timed out. Check network access from Jellyfin.",
         _ => "Could not update or restore torrent limits. Check Jellyfin's log and the saved-limit recovery file."
     };
 

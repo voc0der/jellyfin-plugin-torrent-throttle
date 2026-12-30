@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Xml.Serialization;
 using Jellyfin.Plugin.TorrentThrottle.Clients;
 using Jellyfin.Plugin.TorrentThrottle.Configuration;
 using Jellyfin.Plugin.TorrentThrottle.Throttling;
@@ -78,7 +79,7 @@ public class QBittorrentClientTests
             body = await request.Content.ReadAsStringAsync();
             return Ok("");
         }));
-        await client.SetLimitsAsync(1024, 2048, null, null, CancellationToken.None);
+        await client.SetLimitsAsync(new(1024, 4096, 2048, 8192), false, CancellationToken.None);
         using var json = JsonDocument.Parse(WebUtility.UrlDecode(body![5..]));
         Assert.Equal(1024, json.RootElement.GetProperty("up_limit").GetInt64());
         Assert.Equal(2048, json.RootElement.GetProperty("alt_up_limit").GetInt64());
@@ -86,7 +87,7 @@ public class QBittorrentClientTests
     }
 
     [Fact]
-    public async Task SetsBothDownloadProfilesOnlyWhenBothAreGiven()
+    public async Task SetsBothDownloadProfilesOnlyWhenIncluded()
     {
         string? body = null;
         using var client = new QBittorrentClient(new("http://example.test", "", "", "key"), new Handler(async request =>
@@ -95,7 +96,7 @@ public class QBittorrentClientTests
             return Ok("");
         }));
 
-        await client.SetLimitsAsync(1024, 2048, 4096, 8192, CancellationToken.None);
+        await client.SetLimitsAsync(new(1024, 4096, 2048, 8192), true, CancellationToken.None);
 
         using var json = JsonDocument.Parse(WebUtility.UrlDecode(body![5..]));
         Assert.Equal(4096, json.RootElement.GetProperty("dl_limit").GetInt64());
@@ -109,12 +110,46 @@ public class QBittorrentClientTests
     public void RejectsAnApiKeySpanningLines(string apiKey)
         => Assert.Throws<ArgumentException>(() => new ConnectionOptions("http://example.test", "", "", apiKey));
 
-    [Fact]
-    public void TheFactoryMakesAQBittorrentClient()
+    [Theory]
+    [InlineData(TorrentClientType.QBittorrent, typeof(QBittorrentClient))]
+    [InlineData(TorrentClientType.Deluge, typeof(DelugeClient))]
+    [InlineData(TorrentClientType.Transmission, typeof(TransmissionClient))]
+    public void TheFactoryMakesTheChosenClient(TorrentClientType type, Type expected)
     {
-        using var client = new TorrentClientFactory().Create(new("http://example.test", "", "", "key"));
+        using var client = new TorrentClientFactory().Create(new("http://example.test", "", "", "key", type));
 
-        Assert.IsType<QBittorrentClient>(client);
+        Assert.IsType(expected, client);
+    }
+
+    [Fact]
+    public void AnUnknownClientIsRejected()
+    {
+        var config = new PluginConfiguration { ClientType = (TorrentClientType)99 };
+
+        Assert.Throws<ArgumentException>(config.Validate);
+        Assert.Throws<ArgumentException>(() => new TorrentClientFactory().Create(config.GetConnection()));
+    }
+
+    [Fact]
+    public void AConfigurationSavedBeforeClientsCouldBeChosenStaysOnQBittorrent()
+    {
+        var serializer = new XmlSerializer(typeof(PluginConfiguration));
+        using var saved = new StringReader("<PluginConfiguration><Enabled>true</Enabled><WebUiUrl>http://example.test</WebUiUrl></PluginConfiguration>");
+
+        var config = (PluginConfiguration)serializer.Deserialize(saved)!;
+
+        Assert.Equal("http://example.test/", config.GetConnection().BaseUri.AbsoluteUri);
+        Assert.Equal(TorrentClientType.QBittorrent, config.GetConnection().Client);
+    }
+
+    // The settings page sends and receives the name.
+    [Fact]
+    public void TheClientIsSavedByName()
+    {
+        var json = JsonSerializer.Serialize(new PluginConfiguration { ClientType = TorrentClientType.Transmission });
+
+        Assert.Contains("\"ClientType\":\"Transmission\"", json, StringComparison.Ordinal);
+        Assert.Equal(TorrentClientType.Transmission, JsonSerializer.Deserialize<PluginConfiguration>(json)!.ClientType);
     }
 
     [Theory]

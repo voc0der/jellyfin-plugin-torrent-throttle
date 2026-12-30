@@ -21,9 +21,10 @@ public sealed class TorrentThrottleController(ThrottleStatus status, ITorrentCli
         try
         {
             // This endpoint never changes torrent preferences or saved config.
-            using var client = factory.Create(configuration.GetConnection());
+            var connection = configuration.GetConnection();
+            using var client = factory.Create(connection);
             await client.GetLimitsAsync(cancellationToken).ConfigureAwait(false);
-            return Ok(new { Success = true, Message = "Connected to qBittorrent. Current speed limits are readable." });
+            return Ok(new { Success = true, Message = $"Connected to {connection.ClientName}. Current speed limits are readable." });
         }
         catch (Exception ex) when (ex is not OutOfMemoryException && !cancellationToken.IsCancellationRequested)
         {

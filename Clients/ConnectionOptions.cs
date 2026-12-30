@@ -2,7 +2,7 @@ namespace Jellyfin.Plugin.TorrentThrottle.Clients;
 
 public sealed record ConnectionOptions
 {
-    public ConnectionOptions(string url, string username, string password, string apiKey)
+    public ConnectionOptions(string url, string username, string password, string apiKey, TorrentClientType client = TorrentClientType.QBittorrent)
     {
         if (!Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var uri)
             || (uri.Scheme != "http" && uri.Scheme != "https")
@@ -11,6 +11,7 @@ public sealed record ConnectionOptions
             throw new ArgumentException("Enter an HTTP or HTTPS Web UI URL without embedded credentials, a query, or a fragment.");
         }
 
+        Client = client;
         BaseUri = new Uri(uri.AbsoluteUri.TrimEnd('/') + "/");
         Username = username ?? string.Empty;
         Password = password ?? string.Empty;
@@ -21,9 +22,12 @@ public sealed record ConnectionOptions
         }
     }
 
+    public TorrentClientType Client { get; }
     public Uri BaseUri { get; }
     public string Username { get; }
     public string Password { get; }
     public string ApiKey { get; }
-    public override string ToString() => "qBittorrent connection";
+    public string ClientName => Client == TorrentClientType.QBittorrent ? "qBittorrent" : Client.ToString();
+    public bool IsSameServer(ConnectionOptions other) => Client == other.Client && BaseUri == other.BaseUri;
+    public override string ToString() => ClientName + " connection";
 }
