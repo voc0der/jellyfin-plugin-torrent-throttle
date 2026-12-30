@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/voc0der/jellyfin-plugin-torrent-throttle/main/icon.png",
     "versions": [
       {
+        "version": "1.0.0.7",
+        "changelog": "## What's Changed\n\n- feat(clients): support Deluge and Transmission (#46) (c19b9b1)\n- chore(license): change from MIT to GPL-3.0 [skip ci] (b100e38)\n- ci(security): list who can call each route (#45) (fac20e3)\n- ci(lint): hold 100% line coverage (#44) (b2a5521)\n- test(coverage): cover a failed reconnection and forgotten stops, and hold 99.5% (#43) (c535a66)\n- chore(release): update the plugin catalogue for 1.0.0.6 (88fa20b)\n\n**Full Changelog**: https://github.com/voc0der/jellyfin-plugin-torrent-throttle/compare/1.0.0.6...1.0.0.7\n",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/voc0der/jellyfin-plugin-torrent-throttle/releases/download/1.0.0.7/Torrent_Throttle_1.0.0.7.zip",
+        "checksum": "88ecb40719e22a314d7cc0bc2288968e",
+        "timestamp": "2026-12-30T16:15:11Z"
+      },
+      {
         "version": "1.0.0.6",
         "changelog": "## What's Changed\n\n- test(coverage): cover credential rotation and the client's checks, and hold 98.5% (#41) (a41eea5)\n- test(coverage): cover the plugin identity and service registration, and hold 95% (#40) (135fab3)\n- chore(deps): update all non-major dependencies (#39) (228ad67)\n- chore(deps): pin dependencies (#38) (07f57bf)\n- refactor(ci): use the shared plugin workflows from jellyfin-plugins (#37) (326d66e)\n- chore(deps): update all non-major dependencies (#34) (46a04e8)\n- chore(deps): update dotnet monorepo to v11 (#35) (b1aeb16)\n- chore(deps): update renovatebot/github-action action to v48 (#36) (708999e)\n- docs(readme): shorten badge labels so the badges fit on one line (996b7ac)\n- docs(readme): restyle badges as flat-square with logos (bfce693)\n\n**Full Changelog**: https://github.com/voc0der/jellyfin-plugin-torrent-throttle/compare/1.0.0.5...1.0.0.6\n",
         "targetAbi": "12.0.0.0",
