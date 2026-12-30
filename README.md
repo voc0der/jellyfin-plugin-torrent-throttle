@@ -28,7 +28,7 @@
   </a>
 </p>
 
-A Jellyfin plugin that keeps remote streams smooth by lowering qBittorrent's speed limits while people are watching away from home. It subtracts the combined bitrate of active remote streams from your torrent upload cap, and optionally your download cap, then returns to your configured caps when playback stops and restores the previous qBittorrent limits when disabled.
+A Jellyfin plugin that keeps remote streams smooth by lowering the speed limits of qBittorrent, Deluge or Transmission while people are watching away from home. It subtracts the combined bitrate of active remote streams from your torrent upload cap, and optionally your download cap, then returns to your configured caps when playback stops and restores the previous limits when disabled.
 
 <p align="center">
   <img src="docs/images/torrent-throttle-settings.png" alt="Torrent Throttle plugin configuration screen in Jellyfin" width="880" />
@@ -44,7 +44,7 @@ A Jellyfin plugin that keeps remote streams smooth by lowering qBittorrent's spe
 - Concurrent streams share one budget, with configurable headroom
 - Waits 5 seconds (configurable) before throttling, so brief starts and skips don't touch your limits
 - Optional download throttling using the same reservation
-- qBittorrent username/password or API key (qBittorrent 5.2+)
+- Works with qBittorrent, Deluge (through its Web UI) and Transmission
 - Restores your original limits when disabled or when Jellyfin shuts down, and recovers them after a crash
 - Test connection button and live status in the settings page
 
@@ -75,12 +75,25 @@ dotnet build --configuration Release
 
 Go to **Dashboard > Plugins > Torrent Throttle**:
 
-- **Web UI URL** — qBittorrent's Web UI as reached from the Jellyfin server or container, e.g. `http://192.168.1.20:8080`. HTTPS certificates are verified, except on private and loopback addresses (e.g. `https://172.30.12.103`), where self-signed certificates are accepted
-- **Username / Password** or **API key** — the API key takes precedence when both are set
+- **Client** — qBittorrent, Deluge or Transmission; the connection fields change to match
+- **Web UI URL** — the client's Web UI as reached from the Jellyfin server or container, e.g. `http://192.168.1.20:8080`. HTTPS certificates are verified, except on private and loopback addresses (e.g. `https://172.30.12.103`), where self-signed certificates are accepted
+- **Sign-in** — depends on the client:
+
+  | Client | Default port | Sign-in |
+  | --- | --- | --- |
+  | qBittorrent | 8080 | Username and password, or an API key (5.2+), which takes precedence |
+  | Deluge | 8112 | Web UI password |
+  | Transmission | 9091 | Username and password, if RPC authentication is on |
+
 - **Maximum torrent upload** — your normal upload cap in KiB/s, applied while nobody is streaming remotely (default: 1024)
 - **Also throttle downloads** / **Maximum torrent download** — subtract the same reservation from the download cap (default: off)
 - **Playback settling time** — seconds to wait before a new or resumed stream counts (default: 5)
 - **Extra bandwidth reservation** — headroom added to stream bitrates (default: 10%)
 - **Fallback stream bitrate** — used when a stream's bitrate is unknown (default: 20 Mbps)
 
-While enabled, the plugin owns qBittorrent's normal and alternative speed limits. Disable it before changing those limits in qBittorrent, and before uninstalling, so your originals are restored.
+While enabled, the plugin owns the client's global speed limits, including the alternative limits in qBittorrent and Transmission. Disable it before changing those limits in the client, and before uninstalling, so your originals are restored.
+
+### Client notes
+
+- **Deluge** — enter the address of the Web UI, not the daemon. If the Web UI is disconnected and lists exactly one daemon, the plugin connects it; with several, connect it in the Connection Manager or set a default daemon. Deluge's Scheduler plugin applies its own limits during its slow periods, in place of the plugin's caps
+- **Transmission** — the RPC whitelist must allow the Jellyfin server. If you changed the RPC path, enter the full address ending in `/rpc`

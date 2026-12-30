@@ -2,34 +2,45 @@
 <html>
 <head><title>Torrent Throttle</title></head>
 <body>
-<div id="TorrentThrottleConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
+<div id="TorrentThrottleConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox,emby-select">
     <div data-role="content">
         <div class="content-primary">
             <form id="TorrentThrottleConfigForm">
                 <h2>Torrent Throttle</h2>
-                <p>Reserve bandwidth for remote Jellyfin streams by adjusting qBittorrent speed limits.</p>
+                <p>Reserve bandwidth for remote Jellyfin streams by adjusting your torrent client's speed limits.</p>
                 <div class="checkboxContainer checkboxContainer-withDescription">
                     <label class="emby-checkbox-label"><input id="Enabled" type="checkbox" is="emby-checkbox" /><span>Enable torrent throttling</span></label>
-                    <div class="fieldDescription checkboxFieldDescription">Applies your upload cap while idle and reduces it during remote playback. Disabling restores the previous qBittorrent limits.</div>
+                    <div class="fieldDescription checkboxFieldDescription">Applies your upload cap while idle and reduces it during remote playback. Disabling restores the previous limits.</div>
                 </div>
-                <h3>qBittorrent connection</h3>
+                <h3>Torrent client</h3>
+                <div class="selectContainer">
+                    <label class="selectLabel" for="ClientType">Client</label>
+                    <select is="emby-select" id="ClientType" class="emby-select-withcolor emby-select">
+                        <option value="QBittorrent">qBittorrent</option>
+                        <option value="Deluge">Deluge</option>
+                        <option value="Transmission">Transmission</option>
+                    </select>
+                </div>
                 <div class="inputContainer">
                     <label class="inputLabel" for="WebUiUrl">Web UI URL</label>
                     <input is="emby-input" id="WebUiUrl" type="url" required placeholder="http://192.168.1.20:8080" />
-                    <div class="fieldDescription">Must be reachable from the Jellyfin server or container. Include a reverse proxy path if needed. Use HTTPS when the connection crosses an untrusted network. By default, the plugin accepts untrusted certificates only for private, loopback or link-local IP addresses. To allow them for any qBittorrent address, set <code>JELLYFIN_ALLOW_UNTRUSTED_CERTIFICATES=true</code> on the Jellyfin server.</div>
+                    <div class="fieldDescription">Must be reachable from the Jellyfin server or container. Include a reverse proxy path if needed. Use HTTPS when the connection crosses an untrusted network. By default, the plugin accepts untrusted certificates only for private, loopback or link-local IP addresses. To allow them for any address, set <code>JELLYFIN_ALLOW_UNTRUSTED_CERTIFICATES=true</code> on the Jellyfin server.</div>
+                    <div class="fieldDescription" data-clients="Deluge">Use the address of Deluge's Web UI, not its daemon.</div>
+                    <div class="fieldDescription" data-clients="Transmission">If the RPC path was changed, enter the full address ending in <code>/rpc</code>. Transmission's RPC whitelist must allow the Jellyfin server.</div>
                 </div>
-                <div class="inputContainer">
+                <div class="inputContainer" data-clients="QBittorrent Transmission">
                     <label class="inputLabel" for="Username">Username</label>
                     <input is="emby-input" id="Username" type="text" autocomplete="off" />
                 </div>
                 <div class="inputContainer">
                     <label class="inputLabel" for="Password">Password</label>
                     <input is="emby-input" id="Password" type="password" autocomplete="new-password" />
+                    <div class="fieldDescription">Credentials are stored in Jellyfin's plugin configuration.</div>
                 </div>
-                <div class="inputContainer">
+                <div class="inputContainer" data-clients="QBittorrent">
                     <label class="inputLabel" for="ApiKey">API key (optional)</label>
                     <input is="emby-input" id="ApiKey" type="password" autocomplete="new-password" />
-                    <div class="fieldDescription">qBittorrent 5.2 or newer. An API key takes precedence over username and password. Credentials are stored in Jellyfin's plugin configuration.</div>
+                    <div class="fieldDescription">qBittorrent 5.2 or newer. An API key takes precedence over username and password.</div>
                 </div>
                 <button id="TestConnection" is="emby-button" type="button" class="raised button-secondary"><span>Test connection</span></button>
                 <p id="ConnectionResult" role="status" aria-live="polite">Tests network access and credentials without changing speed limits.</p>
@@ -37,11 +48,11 @@
                 <div class="inputContainer">
                     <label class="inputLabel" for="MaxUploadKiBps">Maximum torrent upload (KiB/s)</label>
                     <input is="emby-input" id="MaxUploadKiBps" type="number" min="1" max="100000000" step="1" required />
-                    <div class="fieldDescription">The starting cap before subtracting remote streams. 1 MiB/s = 1024 KiB/s ≈ 8.39 Mbps. Both normal and alternative speed profiles use this budget while enabled.</div>
+                    <div class="fieldDescription">The starting cap before subtracting remote streams. 1 MiB/s = 1024 KiB/s ≈ 8.39 Mbps. Alternative speed limits, where the client has them, use this budget too while enabled.</div>
                 </div>
                 <div class="checkboxContainer checkboxContainer-withDescription">
                     <label class="emby-checkbox-label"><input id="ThrottleDownload" type="checkbox" is="emby-checkbox" /><span>Also throttle downloads</span></label>
-                    <div class="fieldDescription checkboxFieldDescription">Subtract the same playback bandwidth from the download cap. Leave off to let qBittorrent manage its own download limits.</div>
+                    <div class="fieldDescription checkboxFieldDescription">Subtract the same playback bandwidth from the download cap. Leave off to let your torrent client manage its own download limits.</div>
                 </div>
                 <div class="inputContainer">
                     <label class="inputLabel" for="MaxDownloadKiBps">Maximum torrent download (KiB/s)</label>
@@ -65,7 +76,7 @@
                 <h3>Current activity</h3>
                 <p id="ThrottleActivity" role="status" aria-live="polite">Loading status…</p>
                 <button id="RefreshStatus" is="emby-button" type="button" class="raised button-secondary"><span>Refresh status</span></button>
-                <p class="fieldDescription">Concurrent streams share one budget. Pausing or stopping releases that stream's reservation. Caps never fall below 1 KiB/s because zero means unlimited in qBittorrent.</p>
+                <p class="fieldDescription">Concurrent streams share one budget. Pausing or stopping releases that stream's reservation. Caps never fall below 1 KiB/s because zero can mean unlimited.</p>
                 <div><button id="SaveConfiguration" is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button></div>
             </form>
         </div>
@@ -77,7 +88,8 @@
             var page = document.getElementById('TorrentThrottleConfigPage');
             var form = page.querySelector('form');
             var config = null;
-            var strings = ['WebUiUrl', 'Username', 'Password', 'ApiKey'];
+            var defaultUrls = { QBittorrent: 'http://localhost:8080', Deluge: 'http://localhost:8112', Transmission: 'http://localhost:9091' };
+            var strings = ['ClientType', 'WebUiUrl', 'Username', 'Password', 'ApiKey'];
             var numbers = ['MaxUploadKiBps', 'MaxDownloadKiBps', 'DelaySeconds', 'HeadroomPercent', 'UnknownStreamMbps'];
             var flags = ['Enabled', 'ThrottleDownload'];
             var save = page.querySelector('#SaveConfiguration');
@@ -90,6 +102,12 @@
                 return result;
             }
             function syncDownload() { field('MaxDownloadKiBps').disabled = !field('ThrottleDownload').checked; }
+            function syncClient() {
+                var client = field('ClientType').value;
+                page.querySelectorAll('[data-clients]').forEach(function (element) {
+                    element.hidden = element.getAttribute('data-clients').split(' ').indexOf(client) === -1;
+                });
+            }
             function value(data, name) { return data[name] !== undefined ? data[name] : data[name.charAt(0).toLowerCase() + name.slice(1)]; }
             function speed(bytes) { return Math.round(bytes / 1024).toLocaleString() + ' KiB/s'; }
             function refresh() {
@@ -112,12 +130,20 @@
                     strings.forEach(function (key) { field(key).value = data[key] || ''; });
                     numbers.forEach(function (key) { field(key).value = data[key]; });
                     flags.forEach(function (key) { field(key).checked = !!data[key]; });
+                    if (!data.ClientType) { field('ClientType').value = 'QBittorrent'; }
+                    syncClient();
                     syncDownload();
                     save.disabled = false;
                     return refresh();
                 }).catch(function () { Dashboard.alert('Could not load Torrent Throttle settings.'); }).finally(function () { Dashboard.hideLoadingMsg(); });
             });
             field('ThrottleDownload').addEventListener('change', syncDownload);
+            field('ClientType').addEventListener('change', function () {
+                var url = field('WebUiUrl');
+                var untouched = Object.keys(defaultUrls).some(function (key) { return defaultUrls[key] === url.value; });
+                if (untouched) { url.value = defaultUrls[this.value]; }
+                syncClient();
+            });
             field('RefreshStatus').addEventListener('click', refresh);
             field('TestConnection').addEventListener('click', function () {
                 var button = this;
